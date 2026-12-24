@@ -199,7 +199,11 @@ bool irq_work_needs_cpu(void)
 	return true;
 }
 
+#if IS_ENABLED(CONFIG_MTK_IRQ_MONITOR_DEBUG)
+noinline void irq_work_single(void *arg)
+#else
 void irq_work_single(void *arg)
+#endif
 {
 	struct irq_work *work = arg;
 	int flags;

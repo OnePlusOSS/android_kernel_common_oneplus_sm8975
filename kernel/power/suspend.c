@@ -649,11 +649,20 @@ static int enter_state(suspend_state_t state)
 int pm_suspend(suspend_state_t state)
 {
 	int error;
+	struct timespec64 ts;
+    struct tm tm;
 
 	if (state <= PM_SUSPEND_ON || state >= PM_SUSPEND_MAX)
 		return -EINVAL;
 
-	pr_info("suspend entry (%s)\n", mem_sleep_labels[state]);
+	ktime_get_real_ts64(&ts);
+	time64_to_tm(ts.tv_sec, 0, &tm);
+	pr_info("PM: suspend entry (%s) UTC:%04ld-%02d-%02d %02d:%02d:%02d.%09ld\n",
+		mem_sleep_labels[state],
+		tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+		tm.tm_hour, tm.tm_min, tm.tm_sec,
+		ts.tv_nsec);
+
 	error = enter_state(state);
 	if (error) {
 		suspend_stats.fail++;
@@ -661,7 +670,12 @@ int pm_suspend(suspend_state_t state)
 	} else {
 		suspend_stats.success++;
 	}
-	pr_info("suspend exit\n");
+	ktime_get_real_ts64(&ts);
+	time64_to_tm(ts.tv_sec, 0, &tm);
+	pr_info("PM: suspend exit UTC:%04ld-%02d-%02d %02d:%02d:%02d.%09ld\n",
+		tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+		tm.tm_hour, tm.tm_min, tm.tm_sec,
+		ts.tv_nsec);
 	return error;
 }
 EXPORT_SYMBOL(pm_suspend);

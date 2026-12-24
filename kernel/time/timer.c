@@ -2415,7 +2415,11 @@ static __latent_entropy void run_timer_softirq(void)
 /*
  * Called by the local, per-CPU timer interrupt on SMP.
  */
+#if IS_ENABLED(CONFIG_MTK_IRQ_MONITOR_DEBUG)
+static noinline void run_local_timers(void)
+#else
 static void run_local_timers(void)
+#endif
 {
 	struct timer_base *base = this_cpu_ptr(&timer_bases[BASE_LOCAL]);
 

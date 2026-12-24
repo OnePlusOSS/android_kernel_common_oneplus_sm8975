@@ -1258,7 +1258,6 @@ static int __host_check_page_state_range(u64 addr, u64 size,
 	return ___host_check_page_state_range(addr, size, state, flags);
 }
 
-
 static void __hyp_set_page_state_range(phys_addr_t phys, u64 size, enum pkvm_page_state state)
 {
 	for_each_hyp_page(page, phys, size)

@@ -5960,12 +5960,23 @@ static int __assign_cfs_rq_runtime(struct cfs_bandwidth *cfs_b,
 }
 
 /* returns 0 on failure to allocate runtime */
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+#define NS_TO_MS(time) ((time)/1000000ULL)
+#endif
 static int assign_cfs_rq_runtime(struct cfs_rq *cfs_rq)
 {
 	struct cfs_bandwidth *cfs_b = tg_cfs_bandwidth(cfs_rq->tg);
 	int ret;
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	u64 now_ns = ktime_get_ns(), lock_ns=0;
+#endif
 
 	raw_spin_lock(&cfs_b->lock);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	lock_ns = ktime_get_ns();
+	if (NS_TO_MS(lock_ns-now_ns) >= 2)
+		pr_info("assign_cfs_rq_runtime entry=%llu, lock=%llu, delta=%llu\n", now_ns, lock_ns, lock_ns-now_ns);
+#endif
 	ret = __assign_cfs_rq_runtime(cfs_b, cfs_rq, sched_cfs_bandwidth_slice());
 	raw_spin_unlock(&cfs_b->lock);
 
@@ -6259,8 +6270,15 @@ static bool throttle_cfs_rq(struct cfs_rq *cfs_rq)
 	struct rq *rq = rq_of(cfs_rq);
 	struct cfs_bandwidth *cfs_b = tg_cfs_bandwidth(cfs_rq->tg);
 	int dequeue = 1;
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	u64 lock_ns=0, release_ns=0;
+#endif
+
 
 	raw_spin_lock(&cfs_b->lock);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	lock_ns = ktime_get_ns();
+#endif
 	/* This will start the period timer if necessary */
 	if (__assign_cfs_rq_runtime(cfs_b, cfs_rq, 1)) {
 		/*
@@ -6276,7 +6294,16 @@ static bool throttle_cfs_rq(struct cfs_rq *cfs_rq)
 		list_add_tail_rcu(&cfs_rq->throttled_list,
 				  &cfs_b->throttled_cfs_rq);
 	}
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	release_ns = ktime_get_ns();
+#endif
 	raw_spin_unlock(&cfs_b->lock);
+
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	if (NS_TO_MS(lock_ns-release_ns) >= 2)
+		pr_info("%s lock=%llu, release=%llu, delta=%llu\n",
+			__func__, lock_ns, release_ns, release_ns-lock_ns);
+#endif
 
 	if (!dequeue)
 		return false;  /* Throttle no longer required. */
@@ -6300,6 +6327,9 @@ void unthrottle_cfs_rq(struct cfs_rq *cfs_rq)
 	struct rq *rq = rq_of(cfs_rq);
 	struct cfs_bandwidth *cfs_b = tg_cfs_bandwidth(cfs_rq->tg);
 	struct sched_entity *se = cfs_rq->tg->se[cpu_of(rq)];
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	u64 lock_ns=0, release_ns=0;
+#endif
 
 	/*
 	 * It's possible we are called with runtime_remaining < 0 due to things
@@ -6318,13 +6348,24 @@ void unthrottle_cfs_rq(struct cfs_rq *cfs_rq)
 	update_rq_clock(rq);
 
 	raw_spin_lock(&cfs_b->lock);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	lock_ns = ktime_get_ns();
+#endif
 	if (cfs_rq->throttled_clock) {
 		cfs_b->throttled_time += rq_clock(rq) - cfs_rq->throttled_clock;
 		cfs_rq->throttled_clock = 0;
 	}
 	list_del_rcu(&cfs_rq->throttled_list);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	release_ns = ktime_get_ns();
+#endif
 	raw_spin_unlock(&cfs_b->lock);
 
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	if (NS_TO_MS(lock_ns-release_ns) >= 2)
+		pr_info("%s lock=%llu, release=%llu, delta=%llu\n",
+			__func__, lock_ns, release_ns, release_ns-lock_ns);
+#endif
 	/* update hierarchical throttle state */
 	walk_tg_tree_from(cfs_rq->tg, tg_nop, tg_unthrottle_up, (void *)rq);
 
@@ -6427,6 +6468,9 @@ static bool distribute_cfs_runtime(struct cfs_bandwidth *cfs_b)
 	struct rq_flags rf;
 	struct rq *rq;
 	LIST_HEAD(local_unthrottle);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	u64 lock_ns=0, release_ns=0;
+#endif
 
 	rcu_read_lock();
 	list_for_each_entry_rcu(cfs_rq, &cfs_b->throttled_cfs_rq,
@@ -6450,12 +6494,24 @@ static bool distribute_cfs_runtime(struct cfs_bandwidth *cfs_b)
 		WARN_ON_ONCE(cfs_rq->runtime_remaining > 0);
 
 		raw_spin_lock(&cfs_b->lock);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+		lock_ns = ktime_get_ns();
+#endif
 		runtime = -cfs_rq->runtime_remaining + 1;
 		if (runtime > cfs_b->runtime)
 			runtime = cfs_b->runtime;
 		cfs_b->runtime -= runtime;
 		remaining = cfs_b->runtime;
+
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+		release_ns = ktime_get_ns();
+#endif
 		raw_spin_unlock(&cfs_b->lock);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+		if (NS_TO_MS(lock_ns-release_ns) >= 2)
+			pr_info("%s lock=%llu, release=%llu, delta=%llu\n",
+				__func__, lock_ns, release_ns, release_ns-lock_ns);
+#endif
 
 		cfs_rq->runtime_remaining += runtime;
 
@@ -6509,6 +6565,9 @@ next:
 static int do_sched_cfs_period_timer(struct cfs_bandwidth *cfs_b, int overrun, unsigned long flags)
 {
 	int throttled;
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	u64 lock_ns=0, release_ns=0;
+#endif
 
 	/* no need to continue the timer with no bandwidth constraint */
 	if (cfs_b->quota == RUNTIME_INF)
@@ -6539,11 +6598,23 @@ static int do_sched_cfs_period_timer(struct cfs_bandwidth *cfs_b, int overrun, u
 	/*
 	 * This check is repeated as we release cfs_b->lock while we unthrottle.
 	 */
+
 	while (throttled && cfs_b->runtime > 0) {
 		raw_spin_unlock_irqrestore(&cfs_b->lock, flags);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+		lock_ns = ktime_get_ns();
+#endif
 		/* we can't nest cfs_b->lock while distributing bandwidth */
 		throttled = distribute_cfs_runtime(cfs_b);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+		release_ns = ktime_get_ns();
+#endif
 		raw_spin_lock_irqsave(&cfs_b->lock, flags);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+		if (NS_TO_MS(lock_ns-release_ns) >= 2)
+			pr_info("%s lock=%llu, release=%llu, delta=%llu\n",
+				__func__, lock_ns, release_ns, release_ns-lock_ns);
+#endif
 	}
 
 	/*
@@ -6614,11 +6685,17 @@ static void __return_cfs_rq_runtime(struct cfs_rq *cfs_rq)
 {
 	struct cfs_bandwidth *cfs_b = tg_cfs_bandwidth(cfs_rq->tg);
 	s64 slack_runtime = cfs_rq->runtime_remaining - min_cfs_rq_runtime;
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	u64 lock_ns=0, release_ns=0;
+#endif
 
 	if (slack_runtime <= 0)
 		return;
 
 	raw_spin_lock(&cfs_b->lock);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	lock_ns = ktime_get_ns();
+#endif
 	if (cfs_b->quota != RUNTIME_INF) {
 		cfs_b->runtime += slack_runtime;
 
@@ -6627,7 +6704,15 @@ static void __return_cfs_rq_runtime(struct cfs_rq *cfs_rq)
 		    !list_empty(&cfs_b->throttled_cfs_rq))
 			start_cfs_slack_bandwidth(cfs_b);
 	}
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	release_ns = ktime_get_ns();
+#endif
 	raw_spin_unlock(&cfs_b->lock);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	if (NS_TO_MS(lock_ns-release_ns) >= 2)
+		pr_info("%s lock=%llu, release=%llu, delta=%llu\n",
+			__func__, lock_ns, release_ns, release_ns-lock_ns);
+#endif
 
 	/* even if it's not valid for return we don't want to try again */
 	cfs_rq->runtime_remaining -= slack_runtime;
@@ -6761,8 +6846,14 @@ static enum hrtimer_restart sched_cfs_period_timer(struct hrtimer *timer)
 	int overrun;
 	int idle = 0;
 	int count = 0;
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	u64 lock_ns=0, release_ns=0;
+#endif
 
 	raw_spin_lock_irqsave(&cfs_b->lock, flags);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	lock_ns = ktime_get_ns();
+#endif
 	for (;;) {
 		overrun = hrtimer_forward_now(timer, cfs_b->period);
 		if (!overrun)
@@ -6803,7 +6894,15 @@ static enum hrtimer_restart sched_cfs_period_timer(struct hrtimer *timer)
 	}
 	if (idle)
 		cfs_b->period_active = 0;
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	release_ns = ktime_get_ns();
+#endif
 	raw_spin_unlock_irqrestore(&cfs_b->lock, flags);
+#if IS_ENABLED(CONFIG_MTK_ORIGIN_CHANGE)
+	if (NS_TO_MS(lock_ns-release_ns) >= 2)
+		pr_info("%s lock=%llu, release=%llu, delta=%llu\n",
+			__func__, lock_ns, release_ns, release_ns-lock_ns);
+#endif
 
 	return idle ? HRTIMER_NORESTART : HRTIMER_RESTART;
 }

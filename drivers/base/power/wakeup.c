@@ -965,6 +965,8 @@ void pm_wakeup_clear(unsigned int irq_number)
 void pm_system_irq_wakeup(unsigned int irq_number)
 {
 	unsigned long flags;
+	struct timespec64 ts;
+	struct tm tm;
 
 	raw_spin_lock_irqsave(&wakeup_irq_lock, flags);
 
@@ -990,8 +992,13 @@ void pm_system_irq_wakeup(unsigned int irq_number)
 			name = desc->action->name;
 
 		log_irq_wakeup_reason(irq_number);
+		ktime_get_real_ts64(&ts);
+		time64_to_tm(ts.tv_sec, 0, &tm);
 		pr_warn("%s: %d triggered %s\n", __func__, irq_number, name);
-
+		pr_info("PM: pm_system_irq_wakeup UTC:%04ld-%02d-%02d %02d:%02d:%02d.%09ld\n",
+				tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+				tm.tm_hour, tm.tm_min, tm.tm_sec,
+				ts.tv_nsec);
 		pm_system_wakeup();
 	}
 }

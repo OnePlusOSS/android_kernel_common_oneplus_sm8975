@@ -216,6 +216,8 @@
   tcf_exts_validate
   tcp_cong_avoid_ai
   tcp_reno_undo_cwnd
+  _trace_android_vh_pcpu_rwsem_lock_acquired
+  _trace_android_vh_pcpu_rwsem_lock_released
   __traceiter_android_rvh_alloc_workqueue
   __traceiter_android_rvh_sched_fork
   __traceiter_android_rvh_set_balance_anon_file_reclaim
@@ -481,6 +483,7 @@
   __traceiter_android_vh_filemap_pages
   __traceiter_android_rvh_kswapd_shrink_node
   __traceiter_android_rvh_perform_reclaim
+  __traceiter_android_rvh_swap_read_folio_bdev_sync
   __traceiter_android_vh_mglru_should_abort_scan_ex
   __traceiter_android_vh_alloc_pages_entry
   __traceiter_android_vh_filemap_get_folio
@@ -493,6 +496,7 @@
   __tracepoint_android_vh_filemap_pages
   __tracepoint_android_rvh_kswapd_shrink_node
   __tracepoint_android_rvh_perform_reclaim
+  __tracepoint_android_rvh_swap_read_folio_bdev_sync
   __tracepoint_android_vh_mglru_should_abort_scan_ex
   __tracepoint_android_vh_alloc_pages_entry
   __tracepoint_android_vh_filemap_get_folio
@@ -519,8 +523,8 @@
   rtnl_link_unregister
   snd_soc_unregister_component_by_driver
   kthread_create_worker_on_node
-  unregister_memory_notifier
   of_css
+  unregister_memory_notifier
   wait_for_completion_io_timeout
   get_pfnblock_migratetype
   iov_iter_bvec

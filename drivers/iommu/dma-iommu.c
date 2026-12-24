@@ -765,7 +765,11 @@ static dma_addr_t iommu_dma_alloc_iova(struct iommu_domain *domain,
 	}
 
 	shift = iova_shift(iovad);
+#if (IS_ENABLED(CONFIG_KASAN_GENERIC) && IS_ENABLED(CONFIG_MTK_IOMMU_DEBUG))
+	iova_len = (size + PAGE_SIZE) >> shift;
+#else
 	iova_len = size >> shift;
+#endif
 
 	dma_limit = min_not_zero(dma_limit, dev->bus_dma_limit);
 
@@ -812,8 +816,13 @@ static void iommu_dma_free_iova(struct iommu_domain *domain, dma_addr_t iova,
 				size >> iova_shift(iovad),
 				&gather->freelist);
 	else
+#if (IS_ENABLED(CONFIG_KASAN_GENERIC) && IS_ENABLED(CONFIG_MTK_IOMMU_DEBUG))
+		free_iova_fast(iovad, iova_pfn(iovad, iova),
+				(size + PAGE_SIZE) >> iova_shift(iovad));
+#else
 		free_iova_fast(iovad, iova_pfn(iovad, iova),
 				size >> iova_shift(iovad));
+#endif
 
 	trace_android_vh_iommu_iovad_free_iova(iovad, iova, size);
 }

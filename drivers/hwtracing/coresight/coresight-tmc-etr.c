@@ -1064,14 +1064,20 @@ static int __tmc_etr_enable_hw(struct tmc_drvdata *drvdata)
 
 	CS_UNLOCK(drvdata->base);
 
-	/* Wait for TMCSReady bit to be set */
-	rc = tmc_wait_for_tmcready(drvdata);
-	if (rc) {
-		dev_err(&drvdata->csdev->dev,
-			"Failed to enable : TMC not ready\n");
-		CS_LOCK(drvdata->base);
-		return rc;
+#if IS_ENABLED(CONFIG_MTK_ETR_BYPASS_MODE)
+	if (coresight_get_mode(drvdata->csdev) != CS_MODE_SYSFS) {
+#endif
+		/* Wait for TMCSReady bit to be set */
+		rc = tmc_wait_for_tmcready(drvdata);
+		if (rc) {
+			dev_err(&drvdata->csdev->dev,
+				"Failed to enable : TMC not ready\n");
+			CS_LOCK(drvdata->base);
+			return rc;
+		}
+#if IS_ENABLED(CONFIG_MTK_ETR_BYPASS_MODE)
 	}
+#endif
 
 	writel_relaxed(etr_buf->size / 4, drvdata->base + TMC_RSZ);
 	writel_relaxed(TMC_MODE_CIRCULAR_BUFFER, drvdata->base + TMC_MODE);
@@ -1212,7 +1218,13 @@ static void __tmc_etr_disable_hw(struct tmc_drvdata *drvdata)
 {
 	CS_UNLOCK(drvdata->base);
 
-	tmc_flush_and_stop(drvdata);
+#if IS_ENABLED(CONFIG_MTK_ETR_BYPASS_MODE)
+	if (coresight_get_mode(drvdata->csdev) != CS_MODE_SYSFS) {
+#endif
+		tmc_flush_and_stop(drvdata);
+#if IS_ENABLED(CONFIG_MTK_ETR_BYPASS_MODE)
+	}
+#endif
 	/*
 	 * When operating in sysFS mode the content of the buffer needs to be
 	 * read before the TMC is disabled.
@@ -1220,7 +1232,13 @@ static void __tmc_etr_disable_hw(struct tmc_drvdata *drvdata)
 	if (coresight_get_mode(drvdata->csdev) == CS_MODE_SYSFS)
 		tmc_etr_sync_sysfs_buf(drvdata);
 
-	tmc_disable_hw(drvdata);
+#if IS_ENABLED(CONFIG_MTK_ETR_BYPASS_MODE)
+	if (coresight_get_mode(drvdata->csdev) != CS_MODE_SYSFS) {
+#endif
+		tmc_disable_hw(drvdata);
+#if IS_ENABLED(CONFIG_MTK_ETR_BYPASS_MODE)
+	}
+#endif
 
 	CS_LOCK(drvdata->base);
 

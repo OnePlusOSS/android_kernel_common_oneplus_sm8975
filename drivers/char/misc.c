@@ -212,12 +212,14 @@ int misc_register(struct miscdevice *misc)
 	int err = 0;
 	bool is_dynamic = (misc->minor == MISC_DYNAMIC_MINOR);
 
+#if IS_ENABLED(CONFIG_MTK_HANG_PROC)
+	BUG_ON(misc->this_device);
+#endif
 	if (misc->minor > MISC_DYNAMIC_MINOR) {
 		pr_err("Invalid fixed minor %d for miscdevice '%s'\n",
 		       misc->minor, misc->name);
 		return -EINVAL;
 	}
-
 	INIT_LIST_HEAD(&misc->list);
 
 	mutex_lock(&misc_mtx);
@@ -259,6 +261,9 @@ int misc_register(struct miscdevice *misc)
 			misc->minor = MISC_DYNAMIC_MINOR;
 		}
 		err = PTR_ERR(misc->this_device);
+#if IS_ENABLED(CONFIG_MTK_HANG_PROC)
+		misc->this_device = NULL;
+#endif
 		goto out;
 	}
 
@@ -283,9 +288,17 @@ EXPORT_SYMBOL(misc_register);
 
 void misc_deregister(struct miscdevice *misc)
 {
+
+#if IS_ENABLED(CONFIG_MTK_HANG_PROC)
+	BUG_ON(!misc->this_device);
+#endif
+
 	mutex_lock(&misc_mtx);
 	list_del_init(&misc->list);
 	device_destroy(&misc_class, MKDEV(MISC_MAJOR, misc->minor));
+#if IS_ENABLED(CONFIG_MTK_HANG_PROC)
+	misc->this_device = NULL;
+#endif
 	misc_minor_free(misc->minor);
 	if (misc->minor > MISC_DYNAMIC_MINOR)
 		misc->minor = MISC_DYNAMIC_MINOR;

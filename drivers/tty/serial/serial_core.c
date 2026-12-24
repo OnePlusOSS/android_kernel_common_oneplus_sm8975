@@ -79,8 +79,12 @@ static inline struct uart_port *uart_port_ref_lock(struct uart_state *state, uns
 {
 	struct uart_port *uport = uart_port_ref(state);
 
-	if (uport)
+	if (uport) {
 		uart_port_lock_irqsave(uport, flags);
+	#if IS_ENABLED(CONFIG_MTK_PRINTK_DEFERRED)
+		printk_deferred_enter();
+	#endif
+	}
 
 	return uport;
 }
@@ -88,6 +92,9 @@ static inline struct uart_port *uart_port_ref_lock(struct uart_state *state, uns
 static inline void uart_port_unlock_deref(struct uart_port *uport, unsigned long flags)
 {
 	if (uport) {
+	#if IS_ENABLED(CONFIG_MTK_PRINTK_DEFERRED)
+		printk_deferred_exit();
+	#endif
 		uart_port_unlock_irqrestore(uport, flags);
 		uart_port_deref(uport);
 	}
